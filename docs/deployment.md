@@ -73,6 +73,13 @@ docker compose exec website flask install
 For an existing database, use `docker compose exec website flask db upgrade`.
 `create-db` initializes tables and stamps migrations; it does not apply schema changes.
 
+### Client addresses behind a proxy
+
+Set `TRUSTED_PROXIES` to the number of reverse proxies in front of the app (nginx
+is 1, a CDN in front of nginx makes 2). Without it, logged IP addresses are the
+proxy's. `docker-compose.yml` sets 1. Count the proxies of a hosting platform
+before setting it there: a number that is too high lets clients forge their address.
+
 ## Fly.io Deployment
 
 Quick cloud deployment with automatic CI/CD. See [Fly.io Guide](/deployment/fly) for detailed setup.

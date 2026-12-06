@@ -35,14 +35,20 @@ def provider(app, monkeypatch):
     return routes
 
 
-def sign_in(app, name):
-    client = app.test_client()
+HTTPS = "https://localhost"
+
+
+def sign_in(app, name, client=None, headers=None):
+    client = client or app.test_client()
     # OAuth 2 requires HTTPS; testing over it avoids depending on OAUTHLIB_INSECURE_TRANSPORT.
-    https = "https://localhost"
-    start = client.get(f"/login/{name}", base_url=https)
+    start = client.get(f"/login/{name}", base_url=HTTPS)
     state = parse_qs(urlsplit(start.location).query)["state"][0]
-    client.get(f"/login/{name}/authorized?code=c&state={state}", base_url=https)
-    with client.session_transaction() as session:
+    client.get(
+        f"/login/{name}/authorized?code=c&state={state}",
+        base_url=HTTPS,
+        headers=headers,
+    )
+    with client.session_transaction(base_url=HTTPS) as session:
         return session.get("_user_id")
 
 
@@ -115,3 +121,30 @@ def test_linked_account_signs_in_without_a_verified_email(
     link(name, provider_user_id)
 
     assert sign_in(app, name) == owner_id()
+
+
+def test_oauth_sign_in_requires_the_enrolled_second_factor(app, provider):
+    link("google", "g1")
+    totp = app.extensions["security"]._totp_factory
+    owner = db.session.scalar(db.select(User))
+    owner.tf_primary_method = "authenticator"
+    owner.tf_totp_secret = totp.generate_totp_secret()
+    db.session.commit()
+    client = app.test_client()
+
+    assert sign_in(app, "google", client) is None
+
+    code = totp.generate_totp_password(owner.tf_totp_secret)
+    client.post("/tf-validate", data={"code": code}, base_url=HTTPS)
+    with client.session_transaction(base_url=HTTPS) as session:
+        assert session.get("_user_id") == owner_id()
+
+
+@pytest.mark.parametrize("header", ["CF-Connecting-IP", "X-Forwarded-For", "X-Real-IP"])
+def test_oauth_sign_in_ignores_client_supplied_addresses(app, provider, header):
+    link("google", "g1")
+
+    sign_in(app, "google", headers={header: "203.0.113.9"})
+
+    owner = db.session.scalar(db.select(User))
+    assert "203.0.113.9" not in (owner.current_login_ip, owner.last_login_ip)
