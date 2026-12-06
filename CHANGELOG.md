@@ -16,7 +16,7 @@ All notable ReadyKit changes are documented here.
 - Google and GitHub sign-in goes through two-factor authentication when the user has it enabled. Before, it signed the user in without the second step.
 - OAuth logins no longer take the client IP from `CF-Connecting-IP`, `X-Forwarded-For` or `X-Real-IP` headers that any client could send. Forwarded addresses are read only through the proxies counted in `TRUSTED_PROXIES`, for every login method.
 - The session id is replaced on every login, so a session id planted before login cannot be reused.
-- filelock, which only the `dev` extra installs through pre-commit, is locked at 4.3.0 for the advisories fixed in that release.
+- filelock, which only the `dev` extra installs through pre-commit, is locked at 4.3.3 for the advisories fixed in 4.3.0.
 
 ### Fixed
 
