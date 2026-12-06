@@ -276,6 +276,19 @@ def before_request():
 - Never query business data without workspace scope
 - Webhook signature verification required (STRIPE_WEBHOOK_SECRET or Chargebee auth)
 - `requires_pro_plan` must come AFTER `require_workspace_access`
+- Read client addresses from `request.remote_addr` only. `TRUSTED_PROXIES` sets how many proxies may forward one; never read `X-Forwarded-For`, `X-Real-IP` or `CF-Connecting-IP` directly
+- A login path outside Flask-Security's own views must call `two_factor_plugins.tf_enter` before `login_user`, as `oauth_logged_in` does
+- Superadmin views must refuse a change that removes the acting user's own access
+
+## Upstream: Enferno
+
+ReadyKit is built on [Enferno](https://github.com/level09/enferno) and does not
+merge from it. Before each release, read Enferno's CHANGELOG since the last sync
+and port the Security and Fixed entries that apply; features are optional. Record
+the new sync point here.
+
+Last synced: Enferno v15.0.1 (2026-12-05), in ReadyKit v1.9.3. Not ported on
+purpose: OAuth still links to an existing account with the same verified email.
 
 ## Code Style
 
@@ -283,6 +296,8 @@ def before_request():
 - Modern SQLAlchemy (`db.select()`, not `.query`)
 - Ruff for linting/formatting
 - Before reporting work as done, run `uv run ruff check .` and `uv run python checks.py` and fix what fails
+- Tests run inside the fixture's app context, so Flask-Login's cached user in `g` survives between test client requests. After signing in through the client, call `g.pop("_login_user", None)`
+- A security fix ships with a test that fails without it; run the test against the unfixed code once to prove it
 - Conventional commit messages about the change; stage files selectively (never `git add .`)
 - No tool attribution or co-author trailers in commits
 
