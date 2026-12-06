@@ -2,6 +2,25 @@
 
 All notable ReadyKit changes are documented here.
 
+## v1.9.3 (2026-12-06)
+
+### Upgrade notes for existing apps
+
+- Behind a reverse proxy, set `TRUSTED_PROXIES` to the number of proxies in front of the app (nginx is 1, a CDN in front of nginx makes 2). Without it, logged IP addresses are the proxy's. Docker Compose sets 1.
+- Users with two-factor authentication enabled are now asked for it after Google or GitHub sign-in.
+- A super admin can no longer delete or deactivate their own account. Another super admin can.
+
+### Security
+
+- Flask-Security-Too 5.9.4, which fixes GHSA-xmfm-chhh-ch9j (missing identity binding in two-factor setup and WebAuthn registration) and GHSA-9cff-vx96-fwpv (identity binding in WebAuthn two-factor).
+- Google and GitHub sign-in goes through two-factor authentication when the user has it enabled. Before, it signed the user in without the second step.
+- OAuth logins no longer take the client IP from `CF-Connecting-IP`, `X-Forwarded-For` or `X-Real-IP` headers that any client could send. Forwarded addresses are read only through the proxies counted in `TRUSTED_PROXIES`, for every login method.
+- The session id is replaced on every login, so a session id planted before login cannot be reused.
+
+### Fixed
+
+- A super admin could delete or deactivate their own account, leaving an app with no super admin.
+
 ## v1.9.2 (2026-11-17)
 
 ### Security
