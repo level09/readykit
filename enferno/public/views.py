@@ -22,28 +22,6 @@ from enferno.user.models import OAuth, User
 public = Blueprint("public", __name__, static_folder="../static")
 
 
-def get_real_ip():
-    """Get real IP address with Cloudflare and proxy support."""
-    # First check for Cloudflare
-    cf_connecting_ip = request.headers.get("CF-Connecting-IP")
-    if cf_connecting_ip:
-        return cf_connecting_ip
-
-    # Then check X-Forwarded-For
-    x_forwarded_for = request.headers.get("X-Forwarded-For")
-    if x_forwarded_for:
-        # Get the first IP in the list
-        return x_forwarded_for.split(",")[0].strip()
-
-    # Then check X-Real-IP
-    x_real_ip = request.headers.get("X-Real-IP")
-    if x_real_ip:
-        return x_real_ip
-
-    # Finally fall back to remote_addr
-    return request.remote_addr
-
-
 def update_user_login_info(user, ip_address):
     """Update user login tracking information."""
     now = datetime.datetime.now()
@@ -163,7 +141,7 @@ def oauth_logged_in(blueprint, token):
             return False
 
         user_id = provider_data["id"]
-        real_ip = get_real_ip()
+        real_ip = request.remote_addr
 
         # First check if we already have OAuth entry
         query = OAuth.query.filter_by(provider=blueprint.name, provider_user_id=user_id)
@@ -181,24 +159,20 @@ def oauth_logged_in(blueprint, token):
             )
             return False
 
+        update_login_info = True
         if oauth.user:
-            if current_user.is_authenticated and current_user.id != oauth.user.id:
-                logout_user()
-            update_user_login_info(oauth.user, real_ip)
-            login_user(oauth.user)
+            user = oauth.user
         else:
             # Check if user exists with this email
             # Password login matches emails case-insensitively; linking must agree.
-            existing_user = User.query.filter(
+            user = User.query.filter(
                 db.func.lower(User.email) == provider_data["email"].lower()
             ).first()
-            if existing_user:
+            if user:
                 # Link OAuth to existing user
-                oauth.user = existing_user
+                oauth.user = user
                 db.session.add(oauth)
                 db.session.commit()
-                update_user_login_info(existing_user, real_ip)
-                login_user(existing_user)
                 flash("Account linked successfully.", category="success")
             else:
                 # Create new user with workspace
@@ -213,9 +187,22 @@ def oauth_logged_in(blueprint, token):
                     WorkspaceService.create_workspace(
                         name="", owner_user=user, auto_name=True
                     )
-                login_user(user)
+                update_login_info = False  # create_oauth_user already recorded it
                 flash("Welcome! Your workspace has been created.")
 
+        if current_user.is_authenticated and current_user.id != user.id:
+            logout_user()
+
+        # The provider login is a first factor only; enrolled local 2FA still applies.
+        response = current_app.extensions["security"].two_factor_plugins.tf_enter(
+            user, False, "oauth", next_loc=None
+        )
+        if response:
+            return response
+
+        if update_login_info:
+            update_user_login_info(user, real_ip)
+        login_user(user, authn_via=["oauth"])
         return redirect(url_for("portal.dashboard"))
 
     except OAuth2Error as e:

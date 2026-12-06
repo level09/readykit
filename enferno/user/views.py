@@ -148,6 +148,9 @@ def api_user_update(id):
 
     old_user_data = user.to_dict()
     user.from_dict(user_data)
+    if user.id == current_user.id and not user.active:
+        db.session.rollback()
+        return jsonify({"error": "You cannot deactivate your own account"}), 400
 
     # Validate super admin changes
     if "is_superadmin" in user_data:
@@ -180,6 +183,8 @@ def api_user_update(id):
 @bp_user.delete("/api/user/<int:id>")
 def api_user_delete(id):
     user = db.get_or_404(User, id)
+    if user.id == current_user.id:
+        return jsonify({"error": "You cannot delete your own account"}), 400
     user_data = user.to_dict()
 
     try:
@@ -252,6 +257,9 @@ def api_activities():
 @user_authenticated.connect
 def user_authenticated_handler(app, user, authn_via, **extra_args):
     """Handle user authentication - create session record and check for new IP."""
+    # A pre-login session id may have been planted by an attacker.
+    current_app.session_interface.regenerate(session)
+
     session_data = {
         "user_id": user.id,
         "session_token": session.sid if hasattr(session, "sid") else str(id(session)),

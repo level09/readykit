@@ -65,7 +65,8 @@ GITHUB_OAUTH_CLIENT_SECRET=your_secret
 
 ## Two-Factor Authentication
 
-ReadyKit supports multiple 2FA methods:
+ReadyKit supports multiple 2FA methods. A user who has enabled one is asked for
+it after Google or GitHub sign-in as well as after password sign-in.
 
 ### TOTP (Authenticator Apps)
 
@@ -179,6 +180,9 @@ SECURITY_TOTP_SECRETS=your_totp_secrets
 SESSION_COOKIE_SECURE=True  # HTTPS deployments
 SESSION_COOKIE_HTTPONLY=True
 SESSION_COOKIE_SAMESITE=Lax
+
+# Reverse proxies in front of the app; unset, forwarded addresses are ignored
+TRUSTED_PROXIES=1
 ```
 
 Registration, recovery, password policy, session protection, and the one-hour

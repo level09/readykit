@@ -163,3 +163,55 @@ def test_sign_in_shows_legal_notice_only_when_configured(app, monkeypatch, confi
 
     assert ("Privacy Policy" in page) is configured
     assert 'href="#"' not in page
+
+
+def _superadmin_client(app):
+    admin = _create_user("root@example.com")
+    admin.is_superadmin = True
+    db.session.commit()
+    client = app.test_client()
+    client.post(
+        "/login",
+        data={"email": admin.email, "password": "correct horse battery staple"},
+    )
+    # The fixture's app context outlives the request and keeps its cached user.
+    g.pop("_login_user", None)
+    return client, admin.id
+
+
+def test_superadmin_cannot_delete_own_account(app):
+    client, admin_id = _superadmin_client(app)
+
+    response = client.delete(f"/api/user/{admin_id}")
+
+    assert response.status_code == 400
+    assert db.session.get(User, admin_id)
+
+
+def test_superadmin_cannot_deactivate_own_account(app):
+    client, admin_id = _superadmin_client(app)
+
+    response = client.post(f"/api/user/{admin_id}", json={"item": {"active": False}})
+
+    assert response.status_code == 400
+    db.session.expire_all()
+    assert db.session.get(User, admin_id).active
+
+
+def test_login_replaces_the_session_id(app):
+    _create_user("fixation@example.com")
+    db.session.commit()
+    client = app.test_client()
+    with client.session_transaction() as planted:
+        planted["marker"] = 1
+    before = client.get_cookie("session").value
+
+    client.post(
+        "/login",
+        data={
+            "email": "fixation@example.com",
+            "password": "correct horse battery staple",
+        },
+    )
+
+    assert client.get_cookie("session").value != before
