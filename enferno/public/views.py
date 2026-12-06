@@ -22,19 +22,7 @@ from enferno.user.models import OAuth, User
 public = Blueprint("public", __name__, static_folder="../static")
 
 
-def update_user_login_info(user, ip_address):
-    """Update user login tracking information."""
-    now = datetime.datetime.now()
-    user.last_login_at = user.current_login_at
-    user.current_login_at = now
-    user.last_login_ip = user.current_login_ip
-    user.current_login_ip = ip_address
-    user.login_count = (user.login_count or 0) + 1
-    db.session.add(user)
-    db.session.commit()
-
-
-def create_oauth_user(provider_data, oauth_token, ip_address):
+def create_oauth_user(provider_data):
     """Create a new user from OAuth data."""
     now = datetime.datetime.now()
     user = User(
@@ -45,9 +33,6 @@ def create_oauth_user(provider_data, oauth_token, ip_address):
         password_set=False,  # OAuth users don't know their random password
         active=True,
         confirmed_at=now,
-        current_login_at=now,
-        current_login_ip=ip_address,
-        login_count=1,
     )
     return user
 
@@ -141,7 +126,6 @@ def oauth_logged_in(blueprint, token):
             return False
 
         user_id = provider_data["id"]
-        real_ip = request.remote_addr
 
         # First check if we already have OAuth entry
         query = OAuth.query.filter_by(provider=blueprint.name, provider_user_id=user_id)
@@ -159,7 +143,6 @@ def oauth_logged_in(blueprint, token):
             )
             return False
 
-        update_login_info = True
         if oauth.user:
             user = oauth.user
         else:
@@ -176,7 +159,7 @@ def oauth_logged_in(blueprint, token):
                 flash("Account linked successfully.", category="success")
             else:
                 # Create new user with workspace
-                user = create_oauth_user(provider_data, token, real_ip)
+                user = create_oauth_user(provider_data)
                 oauth.user = user
                 db.session.add_all([user, oauth])
                 db.session.flush()  # Get user ID before creating workspace
@@ -187,7 +170,6 @@ def oauth_logged_in(blueprint, token):
                     WorkspaceService.create_workspace(
                         name="", owner_user=user, auto_name=True
                     )
-                update_login_info = False  # create_oauth_user already recorded it
                 flash("Welcome! Your workspace has been created.")
 
         if current_user.is_authenticated and current_user.id != user.id:
@@ -200,9 +182,10 @@ def oauth_logged_in(blueprint, token):
         if response:
             return response
 
-        if update_login_info:
-            update_user_login_info(user, real_ip)
+        # login_user records the login time, address and count (SECURITY_TRACKABLE).
         login_user(user, authn_via=["oauth"])
+        # Flask-Security's own views commit after login; this one must do it itself.
+        db.session.commit()
         return redirect(url_for("portal.dashboard"))
 
     except OAuth2Error as e:

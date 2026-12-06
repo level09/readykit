@@ -148,3 +148,16 @@ def test_oauth_sign_in_ignores_client_supplied_addresses(app, provider, header):
 
     owner = db.session.scalar(db.select(User))
     assert "203.0.113.9" not in (owner.current_login_ip, owner.last_login_ip)
+
+
+@pytest.mark.parametrize("linked", [False, True])
+def test_oauth_sign_in_is_counted_once(app, provider, linked):
+    provider["/oauth2/v2/userinfo"].update(
+        email="owner@example.com" if linked else "new@example.com",
+        verified_email=True,
+    )
+
+    sign_in(app, "google")
+
+    user = db.session.scalar(db.select(User).order_by(User.id.desc()))
+    assert (user.login_count, user.current_login_ip) == (1, "127.0.0.1")
