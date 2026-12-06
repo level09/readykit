@@ -9,7 +9,8 @@ ReadyKit provides multiple deployment options:
 1. **Docker Compose** - Full stack on any server
 2. **Fly.io** - Quick cloud deployment with CI/CD
 3. **Railway** - Simple cloud deployment with CI/CD
-4. **Traditional** - Manual setup on Ubuntu/Debian
+4. **Render** - Blueprint deployment on the free plan
+5. **Traditional** - Manual setup on Ubuntu/Debian
 
 ## Docker Compose (Recommended)
 
@@ -35,7 +36,7 @@ with a ping to its own worker through Redis. An unresponsive worker or unavailab
 broker causes this check to fail. Docker reports the health status; it does not
 restart an unhealthy container automatically.
 
-The supplied Fly.io and Railway configs run only the web app. The systemd worker
+The supplied Fly.io, Railway, and Render configs run only the web app. The systemd worker
 does not use Docker health checks. If you run a separate worker from the Docker
 image, override its HTTP health check as shown in `docker-compose.yml`.
 
@@ -91,6 +92,11 @@ and app name before deploying. The checked-in workflow runs manually by default.
 
 Use the [Railway guide](/deployment/railway) to configure the services, environment,
 and deployment token. The checked-in workflow also runs manually by default.
+
+## Render Deployment
+
+Use the [Render guide](/deployment/render) to apply the Blueprint and connect a
+database. `render.yaml` runs migrations at start and deploys manually by default.
 
 ## Traditional Deployment
 

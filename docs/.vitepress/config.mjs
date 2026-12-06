@@ -47,7 +47,8 @@ export default defineConfig({
         items: [
           { text: 'Overview', link: '/deployment' },
           { text: 'Fly.io', link: '/deployment/fly' },
-          { text: 'Railway', link: '/deployment/railway' }
+          { text: 'Railway', link: '/deployment/railway' },
+          { text: 'Render', link: '/deployment/render' }
         ]
       },
       {

@@ -74,6 +74,7 @@ for the full production stack. See the [setup guide](docs/getting-started.md).
 |----------|-------|
 | Fly.io | [Setup Guide](docs/deployment/fly.md) |
 | Railway | [Setup Guide](docs/deployment/railway.md) |
+| Render | [Setup Guide](docs/deployment/render.md) |
 
 The platform guides cover PostgreSQL, Redis, and deployment workflows. Deployment
 workflows run manually unless you enable their push triggers. Check provider

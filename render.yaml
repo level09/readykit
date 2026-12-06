@@ -1,0 +1,33 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# Runs the web app only, on the free plan. The database is any PostgreSQL reachable
+# through DATABASE_URL, because Render's free Postgres expires 30 days after creation.
+# See docs/deployment/render.md.
+
+services:
+  - type: web
+    name: readykit
+    runtime: python
+    plan: free
+    autoDeployTrigger: "off"
+    buildCommand: pip install uv && uv sync --frozen
+    # Free services have no shell or pre-deploy step, so migrations run at start.
+    startCommand: flask db upgrade && gunicorn run:app --bind 0.0.0.0:$PORT
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.5"
+      - key: FLASK_APP
+        value: run.py
+      - key: FLASK_DEBUG
+        value: "0"
+      - key: SESSION_COOKIE_SECURE
+        value: "True"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: SECURITY_PASSWORD_SALT
+        generateValue: true
+      - key: SECURITY_TOTP_SECRETS
+        generateValue: true
+      # Prompted in the dashboard when the Blueprint is applied.
+      - key: DATABASE_URL
+        sync: false
