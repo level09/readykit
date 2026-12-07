@@ -23,8 +23,8 @@ User → Membership → Workspace
 
 ## Automatic Workspace Creation
 
-The OAuth flow creates a workspace for a new account. Linking OAuth to an existing
-account does not create one. Email/password self-registration is disabled;
+The OAuth flow creates a workspace for a new account. It never signs in to an
+account that already exists under the same email. Email/password self-registration is disabled;
 `flask install` creates a superadmin who can create workspaces from the dashboard.
 
 ```python

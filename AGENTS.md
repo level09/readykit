@@ -287,8 +287,7 @@ merge from it. Before each release, read Enferno's CHANGELOG since the last sync
 and port the Security and Fixed entries that apply; features are optional. Record
 the new sync point here.
 
-Last synced: Enferno v15.0.1 (2026-12-05), in ReadyKit v1.9.3. Not ported on
-purpose: OAuth still links to an existing account with the same verified email.
+Last synced: Enferno v15.0.2 (2026-12-07), in ReadyKit v1.9.4.
 
 ## Code Style
 

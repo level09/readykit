@@ -2,6 +2,17 @@
 
 All notable ReadyKit changes are documented here.
 
+## v1.9.4 (2026-12-07)
+
+### Upgrade notes for existing apps
+
+- Google and GitHub sign-in no longer links to an existing account with the same email. A user whose account was created with a password signs in with that password. Accounts already linked to a provider are unaffected.
+
+### Security
+
+- OAuth sign-in no longer links to an existing account by email. A workspace admin could create a member account for any email address with a password they chose, and the owner of that address signing in with Google or GitHub would land in that account (GHSA-xwf6-c6gr-g939).
+- OAuth sign-in refuses deactivated accounts, as password login already did.
+
 ## v1.9.3 (2026-12-06)
 
 ### Upgrade notes for existing apps

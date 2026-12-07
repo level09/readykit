@@ -26,8 +26,9 @@ Supported providers:
 - **Google** (profile and email scopes)
 - **GitHub** (user:email scope)
 
-New OAuth accounts receive a workspace. Linking OAuth to an existing account
-keeps its existing memberships.
+New OAuth accounts receive a workspace. OAuth never signs in to an account that
+already exists under the same email: that user signs in with their password.
+Deactivated accounts cannot sign in through OAuth.
 
 ## Terms and Privacy
 
