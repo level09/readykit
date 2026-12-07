@@ -145,32 +145,36 @@ def oauth_logged_in(blueprint, token):
 
         if oauth.user:
             user = oauth.user
+            if not user.active:
+                flash("Your account has been deactivated.", category="error")
+                return redirect(url_for("security.login"))
         else:
-            # Check if user exists with this email
-            # Password login matches emails case-insensitively; linking must agree.
-            user = User.query.filter(
+            # Email ownership at an IdP does not prove ownership of a local
+            # account someone else may have created with that address.
+            # Password login matches emails case-insensitively; this check must agree.
+            if User.query.filter(
                 db.func.lower(User.email) == provider_data["email"].lower()
-            ).first()
-            if user:
-                # Link OAuth to existing user
-                oauth.user = user
-                db.session.add(oauth)
-                db.session.commit()
-                flash("Account linked successfully.", category="success")
-            else:
-                # Create new user with workspace
-                user = create_oauth_user(provider_data)
-                oauth.user = user
-                db.session.add_all([user, oauth])
-                db.session.flush()  # Get user ID before creating workspace
+            ).first():
+                flash(
+                    "An account with this email already exists. "
+                    "Sign in with your password instead.",
+                    category="error",
+                )
+                return redirect(url_for("security.login"))
 
-                # Only create workspace if user doesn't already have one
-                # (handles edge case of orphaned data from deleted users)
-                if not user.get_workspaces():
-                    WorkspaceService.create_workspace(
-                        name="", owner_user=user, auto_name=True
-                    )
-                flash("Welcome! Your workspace has been created.")
+            # Create new user with workspace
+            user = create_oauth_user(provider_data)
+            oauth.user = user
+            db.session.add_all([user, oauth])
+            db.session.flush()  # Get user ID before creating workspace
+
+            # Only create workspace if user doesn't already have one
+            # (handles edge case of orphaned data from deleted users)
+            if not user.get_workspaces():
+                WorkspaceService.create_workspace(
+                    name="", owner_user=user, auto_name=True
+                )
+            flash("Welcome! Your workspace has been created.")
 
         if current_user.is_authenticated and current_user.id != user.id:
             logout_user()

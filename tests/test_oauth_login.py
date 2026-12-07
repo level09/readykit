@@ -5,7 +5,7 @@ import pytest
 import requests
 
 from enferno.extensions import db
-from enferno.user.models import User
+from enferno.user.models import OAuth, User
 
 
 @pytest.fixture
@@ -57,30 +57,24 @@ def owner_id():
 
 
 @pytest.mark.parametrize("verified", [False, True])
-def test_google_links_existing_account_only_for_verified_email(app, provider, verified):
+def test_google_never_links_an_existing_email(app, provider, verified):
     provider["/oauth2/v2/userinfo"]["verified_email"] = verified
 
-    signed_in = sign_in(app, "google")
-
-    assert (signed_in == owner_id()) is verified
+    assert sign_in(app, "google") is None
+    assert db.session.scalar(db.select(db.func.count()).select_from(OAuth)) == 0
 
 
 @pytest.mark.parametrize("verified", [False, True])
-def test_github_links_existing_account_only_for_verified_primary_email(
-    app, provider, verified
-):
+def test_github_never_links_an_existing_email(app, provider, verified):
     provider["/user/emails"] = [
         {"email": "owner@example.com", "primary": True, "verified": verified}
     ]
 
-    signed_in = sign_in(app, "github")
-
-    assert (signed_in == owner_id()) is verified
+    assert sign_in(app, "github") is None
+    assert db.session.scalar(db.select(db.func.count()).select_from(OAuth)) == 0
 
 
 def link(name, provider_user_id):
-    from enferno.user.models import OAuth
-
     owner = db.session.scalar(db.select(User))
     db.session.add(
         OAuth(
@@ -105,13 +99,22 @@ def test_github_email_lookup_failure_only_blocks_linking(app, provider, linked):
     assert db.session.scalar(db.select(db.func.count()).select_from(User)) == 1
 
 
-def test_provider_email_links_case_insensitively(app, provider):
+def test_existing_email_is_matched_case_insensitively(app, provider):
     provider["/oauth2/v2/userinfo"].update(
         email="Owner@Example.COM", verified_email=True
     )
 
-    assert sign_in(app, "google") == owner_id()
+    assert sign_in(app, "google") is None
     assert db.session.scalar(db.select(db.func.count()).select_from(User)) == 1
+
+
+def test_oauth_refuses_a_deactivated_account(app, provider):
+    link("google", "g1")
+    db.session.scalar(db.select(User)).active = False
+    db.session.commit()
+
+    assert sign_in(app, "google") is None
+    assert db.session.scalar(db.select(User.login_count)) is None
 
 
 @pytest.mark.parametrize("name,provider_user_id", [("google", "g1"), ("github", "7")])
@@ -152,10 +155,12 @@ def test_oauth_sign_in_ignores_client_supplied_addresses(app, provider, header):
 
 @pytest.mark.parametrize("linked", [False, True])
 def test_oauth_sign_in_is_counted_once(app, provider, linked):
-    provider["/oauth2/v2/userinfo"].update(
-        email="owner@example.com" if linked else "new@example.com",
-        verified_email=True,
-    )
+    if linked:
+        link("google", "g1")
+    else:
+        provider["/oauth2/v2/userinfo"].update(
+            email="new@example.com", verified_email=True
+        )
 
     sign_in(app, "google")
 
