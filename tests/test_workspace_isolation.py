@@ -3,9 +3,9 @@ from types import SimpleNamespace
 import pytest
 from flask import session
 from flask.testing import FlaskClient
-from flask_security.utils import hash_password
+from flask_security.utils import hash_password, verify_password
 
-from enferno.extensions import db
+from enferno.extensions import db, mail
 from enferno.services.workspace import (
     WorkspaceScoped,
     WorkspaceService,
@@ -215,3 +215,33 @@ def test_scoped_helpers_do_not_return_data_without_workspace_context(app, tenant
         assert WorkspaceRecord.get_by_id(record.id) is None
         with pytest.raises(ValueError, match="No workspace context"):
             WorkspaceRecord.for_current_workspace()
+
+
+def test_adding_a_new_email_creates_an_unclaimed_invite(tenants, monkeypatch, app):
+    monkeypatch.setitem(app.config, "MAIL_SERVER", "smtp.example.com")
+    monkeypatch.setitem(app.config, "SECURITY_EMAIL_SENDER", "noreply@example.com")
+
+    with mail.record_messages() as outbox:
+        response = tenants.client.post(
+            f"/api/workspace/{tenants.own.id}/members/add",
+            json={"email": "new@example.com", "password": "chosen-by-admin"},
+        )
+
+    assert response.status_code == 200, response.json
+    user = db.session.scalar(db.select(User).filter_by(email="new@example.com"))
+    assert not user.password_set and not verify_password(
+        "chosen-by-admin", user.password
+    )
+    assert user.get_workspace_role(tenants.own.id) == "member"
+    assert [m.recipients for m in outbox] == [["new@example.com"]]
+
+
+def test_adding_an_existing_email_adds_that_account(tenants):
+    response = tenants.client.post(
+        f"/api/workspace/{tenants.own.id}/members/add",
+        json={"email": "Other-Member@example.com", "role": "admin"},
+    )
+
+    assert response.status_code == 200, response.json
+    assert tenants.other_member.get_workspace_role(tenants.own.id) == "admin"
+    assert db.session.scalar(db.select(db.func.count(User.id))) == 4

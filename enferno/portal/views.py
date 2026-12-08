@@ -1,8 +1,11 @@
+import smtplib
 from datetime import datetime
 
 from flask import (
     Blueprint,
+    abort,
     current_app,
+    flash,
     g,
     jsonify,
     redirect,
@@ -11,16 +14,19 @@ from flask import (
     session,
     url_for,
 )
+from flask_mail import Message
 from flask_security import auth_required, current_user
-from flask_security.utils import hash_password
+from sqlalchemy.exc import IntegrityError
 
-from enferno.extensions import db
+from enferno.extensions import db, mail
 from enferno.services.auth import require_superadmin_api
 from enferno.services.billing import HostedBilling
 from enferno.services.workspace import WorkspaceService, require_workspace_access
-from enferno.user.models import APIKey, Membership, User, Workspace
+from enferno.user.models import Activity, APIKey, Membership, OAuth, User, Workspace
 
 portal = Blueprint("portal", __name__, static_folder="../static")
+
+OAUTH_PROVIDERS = {"google": "Google", "github": "GitHub"}
 
 
 @portal.before_request
@@ -111,7 +117,44 @@ def security_settings():
     """Combined security settings: password + 2FA"""
     from flask_wtf.csrf import generate_csrf
 
-    return render_template("security_settings.html", csrf_token=generate_csrf())
+    connected = {oauth.provider for oauth in current_user.oauth_accounts}
+    providers = [
+        {"name": name, "title": title, "connected": name in connected}
+        for name, title in OAUTH_PROVIDERS.items()
+        if name in current_app.blueprints
+    ]
+    return render_template(
+        "security_settings.html", csrf_token=generate_csrf(), providers=providers
+    )
+
+
+@portal.post("/settings/connect/<provider>")
+def connect_oauth(provider):
+    """Start the provider's OAuth flow to link it to the signed-in user."""
+    if provider not in OAUTH_PROVIDERS or provider not in current_app.blueprints:
+        abort(404)
+    session["oauth_connect"] = provider
+    return redirect(url_for(f"{provider}.login"))
+
+
+@portal.post("/settings/disconnect/<provider>")
+def disconnect_oauth(provider):
+    """Unlink a provider, unless it is the user's only way to sign in."""
+    if provider not in OAUTH_PROVIDERS:
+        abort(404)
+    accounts = current_user.oauth_accounts
+    others = accounts.filter(OAuth.provider != provider).count()
+    if not current_user.password_set and not others:
+        flash(
+            f"Set a password or connect another provider before disconnecting "
+            f"{OAUTH_PROVIDERS[provider]}.",
+            "error",
+        )
+    elif accounts.filter_by(provider=provider).delete():
+        # Activity.register commits the unlink and its audit entry together
+        Activity.register(current_user.id, "OAuth Disconnected", {"provider": provider})
+        flash(f"{OAUTH_PROVIDERS[provider]} disconnected.", "success")
+    return redirect(url_for("portal.security_settings"))
 
 
 @portal.get("/workspace/keys/")
@@ -316,54 +359,74 @@ def workspace_members(workspace_id):
 @portal.post("/api/workspace/<int:workspace_id>/members/add")
 @require_workspace_access("admin")
 def add_workspace_member(workspace_id):
-    """Add new member to workspace"""
-    from sqlalchemy.exc import IntegrityError
+    """Add a member by email, inviting them if they have no account yet.
 
-    data = request.get_json()
-    name = data.get("name")
-    username = data.get("username")
-    email = data.get("email")
-    password = data.get("password")
+    Workspace admins never set passwords: anyone can become one, so a password
+    they chose would let them sign in as whoever owns the address. A new member
+    claims the invite by signing in with Google or GitHub under that email.
+    """
+    data = request.get_json() or {}
+    email = (data.get("email") or "").strip()
     role = data.get("role", "member")
+    if not email:
+        return jsonify({"error": "Email is required"}), 400
 
-    if not all([name, username, email, password]):
-        return jsonify(
-            {"error": "Name, username, email and password are required"}
-        ), 400
-
-    # Check if user already exists (by email or username)
-    existing_user = db.session.execute(
-        db.select(User).where((User.email == email) | (User.username == username))
+    config = current_app.config
+    user = db.session.execute(
+        db.select(User).where(db.func.lower(User.email) == email.lower())
     ).scalar_one_or_none()
-
-    if existing_user:
-        # Check what already exists
-        if existing_user.email == email:
-            return jsonify({"error": "A user with this email already exists"}), 400
-        elif existing_user.username == username:
-            return jsonify({"error": "This username is already taken"}), 400
+    invite = user is None
+    if invite:
+        if not (config["GOOGLE_AUTH_ENABLED"] or config["GITHUB_AUTH_ENABLED"]):
+            return jsonify(
+                {"error": "Invites need Google or GitHub sign-in to be configured"}
+            ), 400
+        user = User(
+            email=email,
+            username=email,
+            name=(data.get("name") or "").strip(),
+            password=User.random_password(),
+            password_set=False,
+            active=True,
+        )
+        db.session.add(user)
 
     try:
-        with db.session.begin_nested():
-            # Create new user
-            user = User(
-                name=name,
-                username=username,
-                email=email,
-                password=hash_password(password),
-                active=True,
-            )
-            db.session.add(user)
-            db.session.flush()  # Get user.id
-
-            # Add to workspace
-            WorkspaceService.add_member(workspace_id, user, role)
-
+        db.session.flush()
+        WorkspaceService.add_member(workspace_id, user, role)
         db.session.commit()
-        return jsonify({"message": f"{name} added to workspace"})
     except (IntegrityError, ValueError) as e:
         db.session.rollback()
         return jsonify({"error": str(e)}), 400
+
+    if not invite:
+        return jsonify({"message": f"{user.email} added to workspace"})
+    if not config.get("MAIL_SERVER"):
+        return jsonify(
+            {
+                "message": f"Invited {email}. Ask them to sign in with Google or "
+                "GitHub using this email."
+            }
+        )
+    try:
+        mail.send(
+            Message(
+                subject=f"You're invited to {g.current_workspace.name}",
+                recipients=[email],
+                sender=config["SECURITY_EMAIL_SENDER"],
+                body=(
+                    f"{current_user.name or current_user.email} added you to "
+                    f"{g.current_workspace.name}. Sign in with Google or GitHub "
+                    f"using {email} to join: {url_for('security.login', _external=True)}"
+                ),
+            )
+        )
+    except (smtplib.SMTPException, OSError):
+        current_app.logger.exception("Invite email to %s failed", email)
+        return jsonify(
+            {"message": f"Invited {email}, but the email failed. Check mail settings."}
+        )
+    return jsonify({"message": f"Invite sent to {email}"})
 
 
 @portal.put("/api/workspace/<int:workspace_id>/members/<int:user_id>")

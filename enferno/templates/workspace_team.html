@@ -105,32 +105,19 @@
 
             <div v-if="!editMode">
                 <v-text-field
-                    label="Full Name"
-                    v-model="eitem.name"
-                    autocomplete="off"
-                    :rules="[rules.required]"
-                ></v-text-field>
-                <v-text-field
-                    label="Username"
-                    v-model="eitem.username"
-                    :rules="[rules.required, rules.username]"
-                    autocomplete="off"
-                    hint="Letters and numbers only"
-                    persistent-hint
-                ></v-text-field>
-                <v-text-field
                     label="Email Address"
                     v-model="eitem.email"
                     autocomplete="off"
                     type="email"
                     :rules="[rules.required, rules.email]"
+                    hint="New members join by signing in with Google or GitHub using this email"
+                    persistent-hint
+                    class="mb-2"
                 ></v-text-field>
                 <v-text-field
-                    label="Password"
-                    v-model="eitem.password"
-                    autocomplete="new-password"
-                    type="password"
-                    :rules="[rules.required]"
+                    label="Full Name (optional)"
+                    v-model="eitem.name"
+                    autocomplete="off"
                 ></v-text-field>
             </div>
 
@@ -200,9 +187,7 @@ window.app = createApp({
             edialog: false,
             eitem: {
                 name: '',
-                username: '',
                 email: '',
-                password: '',
                 role: 'member'
             },
             editMode: false,
@@ -217,10 +202,6 @@ window.app = createApp({
                 email: value => {
                     const pattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
                     return pattern.test(value) || 'Invalid email';
-                },
-                username: value => {
-                    const pattern = /^[a-zA-Z0-9]+$/;
-                    return pattern.test(value) || 'Username can contain only letters and numbers';
                 }
             }
         };
@@ -296,7 +277,7 @@ window.app = createApp({
 
         createItem() {
             this.editMode = false;
-            this.eitem = { name: '', username: '', email: '', password: '', role: 'member' };
+            this.eitem = { name: '', email: '', role: 'member' };
             this.edialog = true;
         },
 
@@ -317,9 +298,7 @@ window.app = createApp({
                 // Add member functionality
                 request = axios.post(`/api/workspace/${this.workspaceData.id}/members/add`, {
                     name: this.eitem.name,
-                    username: this.eitem.username,
                     email: this.eitem.email,
-                    password: this.eitem.password,
                     role: this.eitem.role
                 });
             }

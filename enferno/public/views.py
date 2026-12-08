@@ -7,6 +7,7 @@ from flask import (
     redirect,
     request,
     send_from_directory,
+    session,
     url_for,
 )
 from flask.templating import render_template
@@ -16,8 +17,9 @@ from oauthlib.oauth2.rfc6749.errors import OAuth2Error
 from sqlalchemy.orm.exc import NoResultFound
 
 from enferno.extensions import db
+from enferno.portal.views import OAUTH_PROVIDERS
 from enferno.services.workspace import WorkspaceService
-from enferno.user.models import OAuth, User
+from enferno.user.models import Activity, OAuth, User
 
 public = Blueprint("public", __name__, static_folder="../static")
 
@@ -40,8 +42,8 @@ def create_oauth_user(provider_data):
 def get_oauth_user_data(blueprint):
     """Return the provider's user data; email is None unless the provider verified it.
 
-    New logins are linked to accounts by email, so an unverified address would
-    let anyone who registers it at the provider sign in as the matching user.
+    New accounts and claimed invites are keyed by email, so an unverified address
+    would let anyone who registers it at the provider take that email.
     """
     if not blueprint:
         return None
@@ -100,6 +102,7 @@ def before_oauth_login():
     if (
         request.endpoint in ["google.login", "github.login"]
         and current_user.is_authenticated
+        and session.get("oauth_connect") != request.blueprint
     ):
         flash("Please sign out before proceeding.", category="warning")
         return redirect(url_for("portal.dashboard"))
@@ -107,6 +110,31 @@ def before_oauth_login():
 
 # Register the check for all OAuth routes
 public.before_app_request(before_oauth_login)
+
+
+def connect_provider(provider, provider_user_id, token):
+    """Link a provider account to the signed-in user, who just proved both."""
+    oauth = OAuth.query.filter_by(
+        provider=provider, provider_user_id=provider_user_id
+    ).one_or_none()
+    title = OAUTH_PROVIDERS[provider]
+    if oauth and oauth.user_id != current_user.id:
+        flash(f"This {title} account is connected to another user.", "error")
+    elif oauth:
+        flash(f"{title} is already connected.", "info")
+    else:
+        db.session.add(
+            OAuth(
+                provider=provider,
+                provider_user_id=provider_user_id,
+                token=token,
+                user_id=current_user.id,
+            )
+        )
+        # Activity.register commits the link and its audit entry together
+        Activity.register(current_user.id, "OAuth Connected", {"provider": provider})
+        flash(f"{title} connected.", "success")
+    return redirect(url_for("portal.security_settings"))
 
 
 @oauth_authorized.connect
@@ -126,6 +154,13 @@ def oauth_logged_in(blueprint, token):
             return False
 
         user_id = provider_data["id"]
+
+        # Started from the security settings by a signed-in user.
+        if (
+            session.pop("oauth_connect", None) == blueprint.name
+            and current_user.is_authenticated
+        ):
+            return connect_provider(blueprint.name, user_id, token)
 
         # First check if we already have OAuth entry
         query = OAuth.query.filter_by(provider=blueprint.name, provider_user_id=user_id)
@@ -148,20 +183,24 @@ def oauth_logged_in(blueprint, token):
             if not user.active:
                 flash("Your account has been deactivated.", category="error")
                 return redirect(url_for("security.login"))
-        else:
-            # Email ownership at an IdP does not prove ownership of a local
-            # account someone else may have created with that address.
-            # Password login matches emails case-insensitively; this check must agree.
-            if User.query.filter(
-                db.func.lower(User.email) == provider_data["email"].lower()
-            ).first():
+        # Password login matches emails case-insensitively; this lookup must agree.
+        elif user := User.query.filter(
+            db.func.lower(User.email) == provider_data["email"].lower()
+        ).first():
+            # Email ownership at an IdP does not prove ownership of an account
+            # someone else may have created with that address. The one exception
+            # is an unclaimed invite: no one knows its random password.
+            if user.password_set or user.login_count or not user.active:
                 flash(
                     "An account with this email already exists. "
-                    "Sign in with your password instead.",
+                    "Sign in the way you did before, then connect "
+                    f"{OAUTH_PROVIDERS[blueprint.name]} in your security settings.",
                     category="error",
                 )
                 return redirect(url_for("security.login"))
-
+            oauth.user = user
+            db.session.add(oauth)
+        else:
             # Create new user with workspace
             user = create_oauth_user(provider_data)
             oauth.user = user

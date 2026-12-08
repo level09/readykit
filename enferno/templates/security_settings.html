@@ -5,7 +5,7 @@
 <v-container class="py-8 px-4 px-md-8" style="max-width: 960px">
     <div class="mb-8">
         <h1 class="text-headline-small font-weight-bold">Security</h1>
-        <p class="text-body-medium text-medium-emphasis mt-1">Manage your password and two-factor authentication.</p>
+        <p class="text-body-medium text-medium-emphasis mt-1">Manage your password, two-factor authentication and connected accounts.</p>
     </div>
 
     <!-- Password Section -->
@@ -111,6 +111,36 @@
         </v-card>
         {% endif %}
     </div>
+
+    {% if providers %}
+    <v-divider class="my-8"></v-divider>
+
+    <!-- Connected Accounts Section -->
+    <div>
+        <div class="text-body-large font-weight-medium mb-1">Connected Accounts</div>
+        <div class="text-body-medium text-medium-emphasis mb-4">Sign in with Google or GitHub instead of your password.</div>
+
+        {% for provider in providers %}
+        <v-card variant="outlined" class="mb-4" style="max-width: 480px;">
+            <v-card-text class="d-flex align-center">
+                <v-avatar variant="tonal" class="mr-4" size="40">
+                    <i class="ti ti-brand-{{ provider.name }}" style="font-size: 20px;"></i>
+                </v-avatar>
+                <div class="flex-grow-1">
+                    <div class="font-weight-medium">{{ provider.title }}</div>
+                    <div class="text-body-small text-medium-emphasis">{{ 'Connected' if provider.connected else 'Not connected' }}</div>
+                </div>
+                <form method="POST" action="{{ url_for('portal.disconnect_oauth' if provider.connected else 'portal.connect_oauth', provider=provider.name) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <v-btn type="submit" variant="outlined" size="small" class="text-none"{% if not provider.connected %} color="primary"{% endif %}>
+                        {{ 'Disconnect' if provider.connected else 'Connect' }}
+                    </v-btn>
+                </form>
+            </v-card-text>
+        </v-card>
+        {% endfor %}
+    </div>
+    {% endif %}
 </v-container>
 
 {% endblock %}

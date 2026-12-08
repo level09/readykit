@@ -3,6 +3,8 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 import requests
+from flask import g
+from flask_security.utils import hash_password
 
 from enferno.extensions import db
 from enferno.user.models import OAuth, User
@@ -166,3 +168,80 @@ def test_oauth_sign_in_is_counted_once(app, provider, linked):
 
     user = db.session.scalar(db.select(User).order_by(User.id.desc()))
     assert (user.login_count, user.current_login_ip) == (1, "127.0.0.1")
+
+
+def test_unclaimed_invite_is_claimed_by_a_verified_provider_email(app, provider):
+    owner = db.session.scalar(db.select(User))
+    owner.password_set = False
+    db.session.commit()
+    provider["/oauth2/v2/userinfo"]["verified_email"] = True
+
+    assert sign_in(app, "google") == owner_id()
+    assert db.session.scalar(db.select(OAuth.user_id)) == owner.id
+
+
+def signed_in_client(app):
+    owner = db.session.scalar(db.select(User))
+    owner.password = hash_password("correct horse battery staple")
+    db.session.commit()
+    client = app.test_client()
+    response = client.post(
+        "/login",
+        data={"email": owner.email, "password": "correct horse battery staple"},
+        base_url=HTTPS,
+    )
+    assert response.location == "/dashboard", response.text[:3000]
+    g.pop("_login_user", None)
+    return client
+
+
+def connect(client, name):
+    response = client.post(f"/settings/connect/{name}", base_url=HTTPS)
+    assert response.location == f"/login/{name}"
+
+
+def test_connect_links_the_provider_to_the_signed_in_user(app, provider):
+    provider["/oauth2/v2/userinfo"].update(email="other@example.com")
+    client = signed_in_client(app)
+
+    connect(client, "google")
+    assert sign_in(app, "google", client) == owner_id()
+
+    oauth = db.session.scalar(db.select(OAuth))
+    assert (oauth.provider, oauth.provider_user_id) == ("google", "g1")
+    assert oauth.user.email == "owner@example.com"
+
+
+def test_connect_refuses_a_provider_account_linked_to_someone_else(app, provider):
+    other = User(email="other@example.com", password="unused", active=True)
+    db.session.add(
+        OAuth(provider="google", provider_user_id="g1", token={}, user=other)
+    )
+    db.session.commit()
+    client = signed_in_client(app)
+
+    connect(client, "google")
+    sign_in(app, "google", client)
+
+    assert db.session.scalar(db.select(OAuth.user_id)) == other.id
+
+
+def test_signed_in_user_cannot_start_oauth_without_connect(app, provider):
+    client = signed_in_client(app)
+
+    response = client.get("/login/google", base_url=HTTPS)
+
+    assert response.location == "/dashboard/"
+
+
+@pytest.mark.parametrize("password_set", [False, True])
+def test_disconnect_keeps_a_way_to_sign_in(app, provider, password_set):
+    link("google", "g1")
+    client = signed_in_client(app)
+    db.session.scalar(db.select(User)).password_set = password_set
+    db.session.commit()
+
+    client.post("/settings/disconnect/google", base_url=HTTPS)
+
+    linked = db.session.scalar(db.select(db.func.count()).select_from(OAuth))
+    assert linked == (0 if password_set else 1)
