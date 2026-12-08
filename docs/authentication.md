@@ -27,8 +27,21 @@ Supported providers:
 - **GitHub** (user:email scope)
 
 New OAuth accounts receive a workspace. OAuth never signs in to an account that
-already exists under the same email: that user signs in with their password.
-Deactivated accounts cannot sign in through OAuth.
+already exists under the same email: that user signs in the way they did before,
+then connects Google or GitHub under Security settings, where they can also
+disconnect it as long as another way to sign in remains. The one exception is a
+workspace invite nobody has claimed yet: the invited person claims it by signing in
+with a provider that has verified the address. Deactivated accounts cannot sign in
+through OAuth.
+
+## Inviting Members
+
+Workspace admins add members by email and never set passwords, because anyone can
+become a workspace admin. An address with an account is added to the workspace
+directly. A new address gets an unclaimed invite, emailed when `MAIL_SERVER` is set,
+and the person joins by signing in with Google or GitHub using that address. Invites
+need at least one provider configured. Superadmins can still create users with a
+password from the admin panel.
 
 ## Terms and Privacy
 

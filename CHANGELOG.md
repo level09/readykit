@@ -2,6 +2,21 @@
 
 All notable ReadyKit changes are documented here.
 
+## v1.10.0 (2026-12-08)
+
+### Upgrade notes for existing apps
+
+- Workspace admins add members by email only. `POST /api/workspace/<id>/members/add` takes `email`, an optional `name` and `role`, and ignores any `password`. A new address becomes an invite that the person claims by signing in with Google or GitHub using that address, so invites need at least one provider configured. With `MAIL_SERVER` set, the invite is emailed.
+- Accounts that workspace admins created with a password before this release keep working. Review them if your app was public: the person who set the password can still sign in with it.
+
+### Added
+
+- Signed-in users can connect and disconnect Google and GitHub under Security settings. Disconnecting is refused when it would leave the user without a password or another provider.
+
+### Security
+
+- Workspace admins can no longer set passwords for the accounts they create. Anyone can become a workspace admin through OAuth sign-up, so a chosen password let them create a working account under someone else's email.
+
 ## v1.9.4 (2026-12-07)
 
 ### Upgrade notes for existing apps

@@ -287,7 +287,7 @@ merge from it. Before each release, read Enferno's CHANGELOG since the last sync
 and port the Security and Fixed entries that apply; features are optional. Record
 the new sync point here.
 
-Last synced: Enferno v15.0.2 (2026-12-07), in ReadyKit v1.9.4.
+Last synced: Enferno v15.1.0 (2026-12-08), in ReadyKit v1.10.0.
 
 ## Code Style
 
