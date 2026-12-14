@@ -2,6 +2,16 @@
 
 All notable ReadyKit changes are documented here.
 
+## v1.10.1 (2026-12-14)
+
+### Upgrade notes for existing apps
+
+- ReadyKit no longer depends on orjson. Code in your app that does `import orjson` switches to the standard library's `import json`, or adds `orjson` to your own dependencies.
+
+### Security
+
+- List endpoints serialize with the standard library's `json` instead of orjson. orjson 3.13.0, its latest release, has unfixed heap buffer overflows in `dumps()` (PYSEC-2026-4404, PYSEC-2026-4406) that user-entered text in a list response, such as names in the admin users list, can trigger.
+
 ## v1.10.0 (2026-12-08)
 
 ### Upgrade notes for existing apps
