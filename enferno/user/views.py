@@ -1,6 +1,6 @@
 import datetime
+import json
 
-import orjson as json
 from flask import (
     Blueprint,
     Response,

@@ -42,7 +42,6 @@ dependencies = [
     "python-dotenv>=1.2.2",
     "python-dateutil>=2.9.0.post0",
     "pytz>=2025.2",
-    "orjson>=3.11.6",
     "rich>=14.0.0",
     "qrcode>=8.2",
     "pillow>=13.0.0",
