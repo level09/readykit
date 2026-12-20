@@ -154,7 +154,9 @@ def install(email=None, password=None, non_interactive=False, yes=False):
 
 @click.command()
 @click.option("-e", "--email", prompt=True, default=None)
-@click.option("-p", "--password", prompt=True, default=None)
+@click.option(
+    "-p", "--password", prompt=True, hide_input=True, confirmation_prompt=True
+)
 @click.option(
     "--super-admin",
     is_flag=True,
@@ -198,25 +200,17 @@ def add_role(email, role):
     u = db.session.execute(
         db.select(User).where(User.email == email)
     ).scalar_one_or_none()
-
     if u is None:
-        print("Sorry, this user does not exist!")
-    else:
-        r = db.session.execute(db.select(Role).filter_by(name=role)).scalar_one()
-        if r is None:
-            print("Sorry, this role does not exist!")
-            u = click.prompt("Would you like to create one? Y/N", default="N")
-            if u.lower() == "y":
-                r = Role(name=role)
-                try:
-                    db.session.add(r)
-                    db.session.commit()
-                    print("Role created successfully, you may add it now to the user")
-                except Exception:
-                    db.session.rollback()
-        # add role to user
+        raise click.ClickException("This user does not exist.")
+
+    r = db.session.execute(db.select(Role).filter_by(name=role)).scalar_one_or_none()
+    if r is None:
+        click.confirm(f"Role '{role}' does not exist. Create it?", abort=True)
+        r = Role(name=role)
+    if r not in u.roles:
         u.roles.append(r)
-        db.session.commit()
+    db.session.commit()
+    print(f"User {email} now has the role {role}.")
 
 
 @click.command()
