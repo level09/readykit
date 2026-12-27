@@ -2,6 +2,24 @@
 
 All notable ReadyKit changes are documented here.
 
+## v1.10.2 (2026-12-28)
+
+### Upgrade notes for existing apps
+
+- ReadyKit no longer installs Pillow. An app that imports `PIL` adds `pillow` to its own dependencies.
+
+### Security
+
+- The vendored axios is 1.23.0, which includes the fix for GHSA-26pv-57r2-4g6r.
+- Pillow is removed. ReadyKit never used it, and GHSA-rr9w-vmjp-9cg9 has no fixed release.
+
+### Fixed
+
+- "Add User" on the admin Users page saves the email instead of failing with a server error, and says so when the email is missing or already in use.
+- Editing a user on the admin Users page keeps their workspace roles and all their workspaces. Before, every role became `member` and workspaces past the first three were dropped.
+- Promoting a user when several super admins exist returns the existing message instead of a server error.
+- `flask add-role` no longer crashes on a role that does not exist, and `flask create` hides the password while you type it.
+
 ## v1.10.1 (2026-12-14)
 
 ### Upgrade notes for existing apps
