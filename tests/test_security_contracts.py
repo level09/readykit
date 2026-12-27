@@ -215,3 +215,11 @@ def test_login_replaces_the_session_id(app):
     )
 
     assert client.get_cookie("session").value != before
+
+
+def test_two_factor_setup_renders_a_qr_code(app):
+    totp = app.extensions["security"].totp_factory
+
+    details = totp.fetch_setup_values(totp.generate_totp_secret(), User(email="a@b.co"))
+
+    assert details["image"].startswith("data:image/svg+xml;base64,")

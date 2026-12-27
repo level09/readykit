@@ -44,7 +44,6 @@ dependencies = [
     "pytz>=2025.2",
     "rich>=14.0.0",
     "qrcode>=8.2",
-    "pillow>=13.0.0",
     "nh3>=0.2.15",  # Required by Flask-Security for WebAuthn
     "wtforms>=3.2.1",
     # Production server

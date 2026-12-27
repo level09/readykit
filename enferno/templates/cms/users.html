@@ -224,9 +224,6 @@
 
                 editItem(item) {
                     this.eitem = toRaw(item);
-                    
-                    // Populate workspace IDs for editing
-                    this.eitem.workspace_ids = item.workspaces ? item.workspaces.map(w => w.id) : [];
 
                     this.$nextTick(() => {
                         this.edialog = true;

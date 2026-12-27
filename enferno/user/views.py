@@ -31,9 +31,9 @@ def validate_super_admin_change(user, new_status):
     """Validate super admin status changes - enforce single super admin rule"""
     # Trying to add super admin
     if new_status and not user.is_superadmin:
-        existing = db.session.execute(
-            db.select(User).where(User.is_superadmin)
-        ).scalar_one_or_none()
+        existing = db.session.scalar(
+            db.select(User.id).where(User.is_superadmin).limit(1)
+        )
         if existing:
             return (
                 "Only one super admin is allowed. Use CLI command to create additional super admins if needed.",
@@ -89,6 +89,7 @@ def api_user():
             **user.to_dict(),
             "workspace_count": len(workspaces),
             "owned_workspace_count": owned_count,
+            "workspace_ids": [w.id for w in workspaces],
             "workspaces": [
                 {"id": w.id, "name": w.name, "role": user.get_workspace_role(w.id)}
                 for w in workspaces[:3]  # Show first 3
@@ -110,8 +111,18 @@ def api_user_create():
     user_data = request.get_json(silent=True) or {}
     user_data = user_data.get("item", {})
 
-    user = User()
+    email = (user_data.get("email") or "").strip()
+    if not email or not user_data.get("password"):
+        return jsonify({"error": "Email and password are required"}), 400
+    # Password login matches emails case-insensitively; this check must agree.
+    if db.session.scalar(
+        db.select(User.id).where(db.func.lower(User.email) == email.lower())
+    ):
+        return jsonify({"error": "A user with this email already exists"}), 400
+
+    user = User(email=email)
     user.from_dict(user_data)
+    user.username = user.username or email
 
     # Validate super admin changes
     if "is_superadmin" in user_data and user_data["is_superadmin"]:
@@ -122,16 +133,19 @@ def api_user_create():
 
     user.confirmed_at = datetime.datetime.now()
     db.session.add(user)
-    db.session.flush()
-
-    # Handle workspace assignments
-    if "workspace_ids" in user_data and not user.is_superadmin:
-        for workspace_id in user_data.get("workspace_ids", []):
-            db.session.add(
-                Membership(user_id=user.id, workspace_id=workspace_id, role="member")
-            )
 
     try:
+        db.session.flush()
+
+        # Handle workspace assignments
+        if "workspace_ids" in user_data and not user.is_superadmin:
+            for workspace_id in user_data["workspace_ids"] or []:
+                db.session.add(
+                    Membership(
+                        user_id=user.id, workspace_id=workspace_id, role="member"
+                    )
+                )
+
         db.session.commit()
         Activity.register(current_user.id, "User Create", user.to_dict())
         return jsonify({"message": "User successfully created!"})
@@ -161,8 +175,18 @@ def api_user_update(id):
 
     # Handle workspace assignments
     if "workspace_ids" in user_data and not user.is_superadmin:
-        db.session.execute(db.delete(Membership).where(Membership.user_id == user.id))
-        for workspace_id in user_data.get("workspace_ids", []):
+        # Memberships that stay keep their role; only the difference changes.
+        selected = set(user_data["workspace_ids"] or [])
+        db.session.execute(
+            db.delete(Membership).where(
+                Membership.user_id == user.id,
+                Membership.workspace_id.not_in(selected),
+            )
+        )
+        kept = db.session.scalars(
+            db.select(Membership.workspace_id).where(Membership.user_id == user.id)
+        ).all()
+        for workspace_id in selected.difference(kept):
             db.session.add(
                 Membership(user_id=user.id, workspace_id=workspace_id, role="member")
             )
