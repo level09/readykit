@@ -42,13 +42,13 @@ def _roles(user_id):
     return {row.workspace_id: row.role for row in rows}
 
 
-def _new_user(email, **fields):
+def _new_user(**fields):
     # The payload the Users page sends for a new user.
     return {
         "item": {
             "id": "",
             "name": "New",
-            "email": email,
+            "email": "new@example.com",
             "username": "",
             "password": PASSWORD,
             "active": True,
@@ -64,7 +64,7 @@ def test_create_user_saves_email_password_and_workspaces(client):
 
     for email in ("one@example.com", "two@example.com"):
         response = client.post(
-            "/api/user/", json=_new_user(email, workspace_ids=[workspace_id])
+            "/api/user/", json=_new_user(email=email, workspace_ids=[workspace_id])
         )
         assert response.status_code == 200, response.text
 
@@ -77,7 +77,7 @@ def test_create_user_saves_email_password_and_workspaces(client):
     "fields", [{"email": " "}, {"password": ""}, {"email": "ROOT@example.com"}]
 )
 def test_create_user_rejects_missing_or_duplicate_details(client, fields):
-    response = client.post("/api/user/", json=_new_user("new@example.com", **fields))
+    response = client.post("/api/user/", json=_new_user(**fields))
 
     assert response.status_code == 400
     assert response.json["error"]
@@ -96,6 +96,7 @@ def test_editing_a_user_keeps_roles_and_every_workspace(client):
     # The Users page sends the listed row back with the edited fields.
     items = client.get("/api/users").json["items"]
     item = next(item for item in items if item["email"] == "lead@example.com")
+    assert sorted(item["workspace_ids"]) == workspace_ids
     response = client.post(f"/api/user/{user.id}", json={"item": {**item, "name": "L"}})
 
     assert response.status_code == 200, response.text
