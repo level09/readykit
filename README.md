@@ -16,11 +16,7 @@
 
 ---
 
-
-
-https://github.com/user-attachments/assets/c955e2a2-8f25-4430-98fe-5bbc95ffb4da
-
-
+[![Watch a coding agent build a Pro-only page on ReadyKit](https://readykit.dev/assets/video/readykit-demo.jpg)](https://readykit.dev/#demo)
 
 ---
 
