@@ -4,10 +4,11 @@ Workspace admins manage accounts and roles through `/workspace/team/`.
 
 ## Current Behavior
 
-The Add Member form creates a new account with a name, username, email, password,
-and workspace role. Login uses email, though the form still requires a username.
-The form rejects an email or username that already exists. It does not send an
-invitation email or offer an invitation acceptance flow.
+Admins add a member by email, with an optional name and a role. They never set a
+password. An address that already has an account joins the workspace directly. A new
+address gets an invite, emailed when `MAIL_SERVER` is set, and the person joins by
+signing in with Google or GitHub using that address. Invites need at least one of the
+two providers configured. See [Inviting Members](/authentication#inviting-members).
 
 To attach an existing account from application code, use `WorkspaceService.add_member`
 inside an authorized admin operation and commit the transaction.
@@ -30,7 +31,7 @@ All routes require login and membership in the URL's workspace.
 | Method | Route | Role | Behavior |
 |--------|-------|------|----------|
 | POST | `/api/workspace/<workspace_id>/members` | Member | Paginated member list; body accepts `options.page` and `options.itemsPerPage` |
-| POST | `/api/workspace/<workspace_id>/members/add` | Admin | Create an account; requires `name`, `username`, `email`, `password`; `role` defaults to `member` |
+| POST | `/api/workspace/<workspace_id>/members/add` | Admin | Add or invite by `email`; `name` is optional; `role` defaults to `member` |
 | PUT | `/api/workspace/<workspace_id>/members/<user_id>` | Admin | Change `role` to `admin` or `member` |
 | DELETE | `/api/workspace/<workspace_id>/members/<user_id>` | Admin | Remove membership, keeping the user account |
 

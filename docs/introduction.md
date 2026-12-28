@@ -28,9 +28,9 @@ Stripe or Chargebee - your choice. Hosted pages, no custom checkout UI to mainta
 
 ### Team Collaboration
 
-Workspace admins invite people by email and assign roles. An invited person joins by
-signing in with Google or GitHub using that address. With `MAIL_SERVER` set, the
-invite is emailed.
+Workspace admins invite people by email and assign roles. A new address
+becomes an invite that the person claims by signing in with Google or GitHub, and it is
+emailed when `MAIL_SERVER` is set.
 
 - Admin and Member roles
 - Member management UI

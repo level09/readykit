@@ -62,7 +62,7 @@ template listing is pending a live-account test of provisioning order and
 - Docker runtime dependencies and a worker-specific Celery health check.
 - SQLite sessions for local setup; Redis and Celery through `--full` or Docker setup.
 - Configuration checks before app startup with `checks.py --config` and optional billing checks.
-- PostgreSQL test matrix for both providers across Python 3.11, 3.12, and 3.13.
+- PostgreSQL test matrix for both providers across Python 3.11 to 3.14.
 
 Stripe checkout and recovery flows have been exercised in a sandbox. Chargebee has
 automated SDK fixture coverage; a real sandbox run is still pending.
@@ -71,7 +71,6 @@ automated SDK fixture coverage; a real sandbox run is still pending.
 
 These are options to evaluate against user needs, not release requirements:
 
-- Email invitations for products that need teams.
 - A workspace-scoped CRUD recipe if the existing examples are insufficient.
 - A template update workflow if maintaining derived projects becomes a recurring problem.
 
