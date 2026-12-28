@@ -10,7 +10,8 @@ export default defineConfig({
   ],
 
   themeConfig: {
-    logo: '/logo/light.svg',
+    logo: { light: '/logo/light.svg', dark: '/logo/dark.svg', alt: 'ReadyKit' },
+    siteTitle: false,
 
     nav: [
       { text: 'Guide', link: '/introduction' },

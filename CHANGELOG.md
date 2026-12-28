@@ -7,11 +7,16 @@ All notable ReadyKit changes are documented here.
 ### Upgrade notes for existing apps
 
 - ReadyKit no longer installs Pillow. An app that imports `PIL` adds `pillow` to its own dependencies.
+- The logo in `static/img` is now `readykit.svg`. Templates of your own that show `enferno.svg` need the new name or your own logo.
 
 ### Security
 
 - The vendored axios is 1.23.0, which includes the fix for GHSA-26pv-57r2-4g6r.
 - Pillow is removed. ReadyKit never used it, and GHSA-rr9w-vmjp-9cg9 has no fixed release.
+
+### Changed
+
+- ReadyKit has its own logo. `static/img/readykit.svg` replaces `static/img/enferno.svg`, and the favicon and docs use it too.
 
 ### Fixed
 
