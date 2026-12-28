@@ -1,15 +1,18 @@
-# ReadyKit
+<a href="https://readykit.dev">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/public/logo/dark.svg">
+    <img src="docs/public/logo/light.svg" alt="ReadyKit" width="300">
+  </picture>
+</a>
 
-**Production-ready Flask SaaS template**
-
-Multi-tenant workspaces, subscription billing (Stripe or Chargebee), OAuth, and team collaboration out of the box. Build your product, not infrastructure.
+**The open-source Flask framework for SaaS.** Team workspaces, Stripe or Chargebee billing, and sign-in with two-factor and passkeys. Tested, documented, and ready for you or your coding agent to build on.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Checks](https://github.com/level09/readykit/actions/workflows/checks.yml/badge.svg)](https://github.com/level09/readykit/actions/workflows/checks.yml)
 [![Documentation](https://github.com/level09/readykit/actions/workflows/docs.yml/badge.svg)](https://github.com/level09/readykit/actions/workflows/docs.yml)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-blue.svg)](https://www.python.org/)
 
-**[Documentation](https://level09.github.io/readykit/)** · **[Demo Video](https://readykit.dev/#demo)**
+**[Website](https://readykit.dev)** · **[Documentation](https://level09.github.io/readykit/)** · **[Demo Video](https://readykit.dev/#demo)** · **[Changelog](CHANGELOG.md)**
 
 ---
 
@@ -23,12 +26,13 @@ https://github.com/user-attachments/assets/c955e2a2-8f25-4430-98fe-5bbc95ffb4da
 
 ## What's Included
 
-- **Multi-tenant workspaces** - Data isolation, scales from solo to teams
-- **Subscription billing** - Stripe or Chargebee, hosted checkout, webhooks, customer portal
-- **OAuth authentication** - Google & GitHub login
-- **Team collaboration** - Roles (admin/member), member management
+- **Workspaces** - Models scoped to a workspace, with access checks and query helpers
+- **Billing** - Stripe or Chargebee, hosted checkout and customer portal, webhooks that survive retries and late events
+- **Sign-in** - Google and GitHub, email and password, two-factor (TOTP), passkeys, connected accounts
+- **Teams** - Email invites, admin and member roles, workspace API keys
+- **Admin** - User management and an activity log
 - **Modern stack** - Flask 3.1, Vue 3, Vuetify 4, PostgreSQL, Redis
-- **Production ready** - Docker Compose, Celery background jobs
+- **Production** - Docker Compose, Celery background jobs, Alembic migrations
 
 ### Workspace Flow
 
@@ -40,9 +44,19 @@ to the user's role. Superadmins manage workspaces from the dashboard.
 
 ## Quick Start
 
+Paste this into Claude Code, Codex, Cursor or any coding agent:
+
+```
+Set up github.com/level09/readykit in this folder and follow its AGENTS.md.
+Then build: a Projects page in each workspace, for Pro workspaces only.
+Run checks.py when you're done and show me the result.
+```
+
+Or by hand:
+
 ```bash
 # 1. Clone and setup
-git clone git@github.com:level09/readykit.git
+git clone https://github.com/level09/readykit.git
 cd readykit
 ./setup.sh
 
@@ -143,7 +157,14 @@ migrations existed need `uv run flask db stamp head` once.
 
 ## AI-Assisted Development
 
-Using Cursor, Claude Code, or GitHub Copilot? See [docs/agents.md](docs/agents.md) for patterns and conventions.
+[`AGENTS.md`](AGENTS.md) is the one instruction file every coding agent reads: the stack, the commands, the workspace and billing rules, and the checks to run before work is reported as done. [docs/agents.md](docs/agents.md) has prompts and patterns.
+
+```bash
+uv run python checks.py    # The app's own checks
+uv run pytest              # Billing, workspace isolation, sign-in and admin tests
+```
+
+CI runs the tests on Python 3.11 to 3.14, for Stripe and for Chargebee.
 
 ---
 
@@ -157,4 +178,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) and the [roadmap](docs/roadmap.md) before
 
 ## License
 
-MIT - Build and sell products freely.
+MIT. Build and sell products freely; keep the license notice with copies of the source.
+
+Built on [Enferno](https://enferno.io).
