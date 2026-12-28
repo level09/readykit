@@ -3,8 +3,8 @@ layout: home
 
 hero:
   name: ReadyKit
-  text: Production-ready Flask SaaS Template
-  tagline: Multi-tenant workspaces, subscription billing (Stripe/Chargebee), OAuth authentication, and team collaboration - ready to ship.
+  text: The open-source Flask framework for SaaS
+  tagline: Team workspaces, Stripe or Chargebee billing, and sign-in with two-factor and passkeys. Ready for you or your coding agent to build on.
   actions:
     - theme: brand
       text: Get Started
@@ -22,7 +22,7 @@ features:
     details: Stripe or Chargebee. Hosted checkout, customer portal, and webhook handlers. Free and Pro plans out of the box.
   - icon: 👥
     title: Team Collaboration
-    details: Create member accounts with admin or member roles. Owner protection and role-based access control.
+    details: Invite people by email with admin or member roles. Owner protection and role-based access control.
   - icon: 🔐
     title: Authentication
     details: Email/password, Google & GitHub OAuth, 2FA with TOTP, WebAuthn passkeys, and recovery codes.
