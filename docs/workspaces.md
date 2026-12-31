@@ -52,9 +52,8 @@ if len(workspaces) == 1 and not current_user.is_superadmin:
     return redirect(url_for("portal.switch_workspace", workspace_id=workspaces[0].id))
 ```
 
-Team management is available to workspace admins. Settings and API key pages are
-available to members; billing changes and key creation require admin access.
-These pages do not depend on the number of members.
+Team management is available to workspace admins. The settings page is available
+to members; billing changes require admin access. These pages do not depend on the number of members.
 
 ## Route Protection
 

@@ -2,6 +2,16 @@
 
 All notable ReadyKit changes are documented here.
 
+## Unreleased
+
+### Upgrade notes for existing apps
+
+- The migration drops the `api_key` table, and downgrading does not bring the keys back. An app whose own code checks these keys keeps the `APIKey` model and leaves the migration out.
+
+### Removed
+
+- Workspace API keys: the page, its API routes and the `APIKey` model. Keys could be created and revoked, but no route accepted them.
+
 ## v1.10.2 (2026-12-28)
 
 ### Upgrade notes for existing apps

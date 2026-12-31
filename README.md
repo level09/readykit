@@ -25,7 +25,7 @@
 - **Workspaces** - Models scoped to a workspace, with access checks and query helpers
 - **Billing** - Stripe or Chargebee, hosted checkout and customer portal, webhooks that survive retries and late events
 - **Sign-in** - Google and GitHub, email and password, two-factor (TOTP), passkeys, connected accounts
-- **Teams** - Email invites, admin and member roles, workspace API keys
+- **Teams** - Email invites, admin and member roles
 - **Admin** - User management and an activity log
 - **Modern stack** - Flask 3.1, Vue 3, Vuetify 4, PostgreSQL, Redis
 - **Production** - Docker Compose, Celery background jobs, Alembic migrations
@@ -33,8 +33,8 @@
 ### Workspace Flow
 
 New OAuth accounts receive a workspace. Non-superadmins with one workspace skip
-the selection screen. Team, API key, and settings pages remain available according
-to the user's role. Superadmins manage workspaces from the dashboard.
+the selection screen. Team and settings pages remain available according to the
+user's role. Superadmins manage workspaces from the dashboard.
 
 ---
 

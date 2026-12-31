@@ -17,8 +17,8 @@ inside an authorized admin operation and commit the transaction.
 
 | Role | Built-in access |
 |------|-----------------|
-| Admin | Manage members, change workspace settings, manage billing, create and revoke API keys |
-| Member | View the workspace, settings, member list API, and active API keys |
+| Admin | Manage members, change workspace settings, manage billing |
+| Member | View the workspace, settings, and member list API |
 
 New product routes define their own required role. Workspace ownership always
 requires admin membership; owners cannot be removed or demoted. The member removal

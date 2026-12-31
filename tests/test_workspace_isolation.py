@@ -11,7 +11,7 @@ from enferno.services.workspace import (
     WorkspaceService,
     workspace_query,
 )
-from enferno.user.models import APIKey, User
+from enferno.user.models import User
 
 
 class WorkspaceRecord(db.Model, WorkspaceScoped):
@@ -55,18 +55,12 @@ def tenants(app, monkeypatch):
 
     client = login(owner)
     other_client = login(other_owner)
-    keys = []
     for user_client, workspace in ((client, own), (other_client, other)):
         response = user_client.get(f"/api/workspace/{workspace.id}/stats")
         assert response.json == {"member_count": 2}, (
             response.status_code,
             response.location,
         )
-        response = user_client.post(
-            f"/api/workspace/{workspace.id}/keys", json={"name": workspace.name}
-        )
-        assert response.status_code == 200
-        keys.append(response.json["id"])
     return SimpleNamespace(
         own=own,
         other=other,
@@ -75,8 +69,6 @@ def tenants(app, monkeypatch):
         other_member=other_member,
         client=client,
         login=login,
-        own_key=keys[0],
-        other_key=keys[1],
     )
 
 
@@ -84,18 +76,15 @@ def tenants(app, monkeypatch):
     "method,suffix,payload",
     [
         ("GET", "/stats", None),
-        ("GET", "/keys", None),
         ("POST", "/members", {}),
         ("PUT", "", {"name": "Changed"}),
-        ("POST", "/keys", {"name": "Intruder"}),
         ("POST", "/members/add", {}),
         ("PUT", "/members/{member_id}", {"role": "admin"}),
         ("DELETE", "/members/{member_id}", None),
-        ("DELETE", "/keys/{key_id}", None),
     ],
 )
 def test_other_workspace_routes_reject_access(tenants, method, suffix, payload):
-    suffix = suffix.format(member_id=tenants.other_member.id, key_id=tenants.other_key)
+    suffix = suffix.format(member_id=tenants.other_member.id)
     response = tenants.client.open(
         f"/api/workspace/{tenants.other.id}{suffix}", method=method, json=payload
     )
@@ -104,17 +93,13 @@ def test_other_workspace_routes_reject_access(tenants, method, suffix, payload):
         assert stored_session["current_workspace_id"] == tenants.own.id
     db.session.expire_all()
     assert tenants.other.name == "Other"
-    assert db.session.get(APIKey, tenants.other_key).is_active
     assert tenants.other_member.get_workspace_role(tenants.other.id) == "member"
 
 
-@pytest.mark.parametrize("action", ["revoke_key", "change_role", "remove_member"])
+@pytest.mark.parametrize("action", ["change_role", "remove_member"])
 def test_foreign_record_id_cannot_be_used_in_own_workspace(tenants, action):
     prefix = f"/api/workspace/{tenants.own.id}"
-    if action == "revoke_key":
-        response = tenants.client.delete(f"{prefix}/keys/{tenants.other_key}")
-        assert response.status_code == 404
-    elif action == "change_role":
+    if action == "change_role":
         response = tenants.client.put(
             f"{prefix}/members/{tenants.other_member.id}", json={"role": "admin"}
         )
@@ -123,16 +108,13 @@ def test_foreign_record_id_cannot_be_used_in_own_workspace(tenants, action):
         response = tenants.client.delete(f"{prefix}/members/{tenants.other_member.id}")
         assert response.status_code == 400
     db.session.expire_all()
-    assert db.session.get(APIKey, tenants.other_key).is_active
     assert tenants.other_member.get_workspace_role(tenants.other.id) == "member"
 
 
 def test_member_can_read_own_data_but_cannot_write(tenants):
     client = tenants.login(tenants.member)
     prefix = f"/api/workspace/{tenants.own.id}"
-    assert [key["id"] for key in client.get(prefix + "/keys").json["keys"]] == [
-        tenants.own_key
-    ]
+    assert client.get(prefix + "/stats").json == {"member_count": 2}
     page = client.post(prefix + "/members", json={}).json
     members = page["items"]
     assert page["total"] == 2
@@ -141,8 +123,6 @@ def test_member_can_read_own_data_but_cannot_write(tenants):
         tenants.member.id,
     }
     assert client.put(prefix, json={"name": "Changed"}).status_code == 403
-    assert client.post(prefix + "/keys", json={"name": "Denied"}).status_code == 403
-    assert client.delete(f"{prefix}/keys/{tenants.own_key}").status_code == 403
     assert client.post(prefix + "/members/add", json={}).status_code == 403
     assert (
         client.put(
@@ -156,38 +136,40 @@ def test_member_can_read_own_data_but_cannot_write(tenants):
 def test_revoked_membership_blocks_existing_session(tenants):
     client = tenants.login(tenants.member)
     prefix = f"/api/workspace/{tenants.own.id}"
-    assert client.get(prefix + "/keys").status_code == 200
+    assert client.get(prefix + "/stats").status_code == 200
     WorkspaceService.remove_member(tenants.own.id, tenants.member.id)
-    assert client.get(prefix + "/keys").status_code == 403
+    assert client.get(prefix + "/stats").status_code == 403
     assert client.post(prefix + "/members", json={}).status_code == 403
     for path in (
         "/workspace/",
         "/workspace/settings/",
-        "/workspace/keys/",
         "/workspace/upgrade",
         "/workspace/billing",
     ):
         assert client.get(path).status_code == 403
 
 
-def test_key_creation_uses_authorized_workspace_not_request_body(tenants):
+def test_member_add_uses_authorized_workspace_not_request_body(tenants):
     response = tenants.client.post(
-        f"/api/workspace/{tenants.own.id}/keys",
-        json={"name": "New key", "workspace_id": tenants.other.id},
+        f"/api/workspace/{tenants.own.id}/members/add",
+        json={"email": "new@example.com", "workspace_id": tenants.other.id},
     )
     assert response.status_code == 200
-    key = db.session.get(APIKey, response.json["id"])
-    assert key.workspace_id == tenants.own.id
-    keys = tenants.client.get(f"/api/workspace/{tenants.own.id}/keys").json["keys"]
-    assert {item["id"] for item in keys} == {tenants.own_key, key.id}
+    user = db.session.scalar(db.select(User).filter_by(email="new@example.com"))
+    assert user.get_workspace_role(tenants.own.id) == "member"
+    assert user.get_workspace_role(tenants.other.id) is None
 
 
 def test_authorized_url_workspace_overrides_previous_selection(tenants):
     WorkspaceService.add_member(tenants.other.id, tenants.owner)
     db.session.commit()
-    response = tenants.client.get(f"/api/workspace/{tenants.other.id}/keys")
+    response = tenants.client.post(
+        f"/api/workspace/{tenants.other.id}/members", json={}
+    )
     assert response.status_code == 200
-    assert [key["id"] for key in response.json["keys"]] == [tenants.other_key]
+    members = {member["user_id"] for member in response.json["items"]}
+    assert tenants.other_member.id in members
+    assert tenants.member.id not in members
     with tenants.client.session_transaction() as stored_session:
         assert stored_session["current_workspace_id"] == tenants.other.id
 
